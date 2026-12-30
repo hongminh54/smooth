@@ -541,6 +541,10 @@ impl<'a> Painter<'a> {
     }
     /// One line, vertically centred in `a`, ending with an ellipsis when it does not fit.
     pub fn text(&self, s: &str, a: Rect, t: TextStyle) {
+        self.text_key(s, a, t, None);
+    }
+    /// Draw a menu label with its access key underlined.
+    pub fn text_key(&self, s: &str, a: Rect, t: TextStyle, key: Option<char>) {
         if let Some(cut) = self.gfx.shared.cut.borrow_mut().as_mut() {
             let (w, h) = self.gfx.shared.measured(s, t.size, t.weight, t.wrap.then_some(a.w), self.zero());
             if a.w > 0.0 && if t.wrap { h > a.h + 0.5 } else { w > a.w + 0.05 } {
@@ -566,6 +570,12 @@ impl<'a> Painter<'a> {
             let utf: Vec<u16> = shown.encode_utf16().collect();
             let Ok(l) = sh.dwrite.CreateTextLayout(&utf, &f, a.w, a.h) else { return };
             let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
+            if let Some(key) = key {
+                if let Some((at, c)) = shown.char_indices().find(|(_, c)| c.eq_ignore_ascii_case(&key)) {
+                    let start = shown[..at].encode_utf16().count() as u32;
+                    let _ = l.SetUnderline(true, DWRITE_TEXT_RANGE { startPosition: start, length: c.len_utf16() as u32 });
+                }
+            }
             // The marks above and below Arabic letters may stick out of a line; its sides are kept by the ellipsis.
             let clip = if rtl && !t.wrap { D2D1_DRAW_TEXT_OPTIONS_NONE } else { D2D1_DRAW_TEXT_OPTIONS_CLIP };
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | clip);

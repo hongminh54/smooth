@@ -1474,6 +1474,7 @@ impl App {
             }
             _ if self.clips_key(k, ctrl) => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),
+            _ if !ctrl && !win::held(VK_MENU) && self.system_shortcut(k) => return,
             VK_LEFT | VK_RIGHT if searching && !menu && !ctrl && !shift && self.search_side(k) => return,
             // The letters stand in rows, other menus are read down.
             VK_UP | VK_DOWN if menu && !letters => return self.step(if k == VK_UP { -1 } else { 1 }),
@@ -1524,6 +1525,43 @@ impl App {
             VK_DOWN => self.go(0.0, 1.0),
             _ => {}
         }
+    }
+    /// Access keys work in the Win+X menu and in its power submenu only.
+    fn system_shortcut(&mut self, k: VIRTUAL_KEY) -> bool {
+        if !(0x41..=0x5a).contains(&k.0) {
+            return false;
+        }
+        let Some(menu) = self.shown.menu.clone() else { return false };
+        let Some(ctx) = self.screen(menu.monitor).map(|s| s.ctx) else { return false };
+        let Some((label, act)) = crate::views::menu::shortcut(
+            &self.st,
+            ctx,
+            match &menu.what {
+                What::Menu(m) => m,
+                _ => return false,
+            },
+            k.0 as u8 as char,
+        ) else {
+            return false;
+        };
+        let from = self.screen(menu.monitor).and_then(|screen| {
+            let surface = screen.surface(Slot::Menu)?;
+            surface.page.order().into_iter().find_map(|p| {
+                let (spot, r) = screen.spot(Slot::Menu, p)?;
+                (spot.label == label).then_some(r)
+            })
+        });
+        let (from, x, y) = match from {
+            Some(r) => {
+                let (x, y) = self.below(Slot::Menu, r);
+                (r, x, y)
+            }
+            None => (menu.from, menu.from.cx(), menu.from.cy()),
+        };
+        // Windows also sends a character after the key event. It must not type into the newly opened view.
+        self.key_used = true;
+        self.act(act, At { monitor: menu.monitor, slot: Slot::Menu, from, x, y });
+        true
     }
     /// The arrow that means the same in a row that begins at the right.
     pub fn ahead(&self, k: VIRTUAL_KEY) -> VIRTUAL_KEY {

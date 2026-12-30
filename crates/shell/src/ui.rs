@@ -322,6 +322,9 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn text(&self, s: &str, r: Rect, size: f32, weight: u16, color: Color) {
         self.p.text(s, r, Self::style(size, weight, color, Align::Left));
     }
+    pub fn text_key(&self, s: &str, r: Rect, size: f32, weight: u16, color: Color, key: Option<char>) {
+        self.p.text_key(s, r, Self::style(size, weight, color, Align::Left), key);
+    }
     pub fn center(&self, s: &str, r: Rect, size: f32, weight: u16, color: Color) {
         self.p.text(s, r, Self::style(size, weight, color, Align::Center));
     }
